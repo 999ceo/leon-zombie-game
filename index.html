@@ -263,4 +263,7 @@ applyLayout();installDraggable();
 
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 addEventListener('keydown',e=>{if(e.key==='w')move.y=-1;if(e.key==='s')move.y=1;if(e.key==='a')move.x=-1;if(e.key==='d')move.x=1;if(e.key===' ')shoot()});addEventListener('keyup',e=>{if(['w','s'].includes(e.key))move.y=0;if(['a','d'].includes(e.key))move.x=0});
+
+$("reload").onclick=reloadWeapon;
+$("begin").onclick=()=>{gameMode="campaign";started=true;$("start").style.display="none";objectiveText();$("message").textContent="剧情战役开始：跟随 Leon 的路线深入感染区";try{screen.orientation?.lock?.("landscape").catch(()=>{});}catch(e){}};
 </script></body></html>
