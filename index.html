@@ -23,7 +23,7 @@
 <div id="hud"><div class="panel"><div class="muted">LEON · SURVIVOR</div><div class="big" id="health">生命 100</div></div><div class="panel" style="text-align:right"><div class="muted">弹药 / 击退</div><div class="big" id="ammo">12 / 12</div><div id="kills" class="muted">已击退 0</div></div></div>
 <div id="cross">＋</div><div id="message">目标：穿过废弃商业街，抵达撤离点</div>
 <div id="controls"><div id="stick"><div id="knob"></div></div><div class="actions"><button class="act" id="aim">瞄准</button><button class="act primary" id="fire">射击</button><button class="act" id="reload">换弹</button><button class="act" id="sprint">冲刺</button></div></div>
-<div id="start"><div class="card"><div class="eyebrow">SURVIVAL HORROR · MOBILE</div><h1>LEON<br>DEAD ISLAND</h1><p>城市已失守。沿街道前进，避开感染者，抵达撤离区域。<br>横屏体验更佳 · 左侧移动 · 右侧操作</p><button class="startbtn" id="begin">进入任务</button><p style="font-size:11px">原创程序化场景 · 手机浏览器体验版</p></div></div>
+<div id="start"><div class="card"><div class="eyebrow">SURVIVAL HORROR · MOBILE</div><h1>LEON<br>DEAD ISLAND</h1><p>城市已失守。沿街道前进，避开感染者，抵达撤离区域。<br>横屏体验更佳 · 左侧移动 · 右侧拖动视角 · 按钮射击</p><button class="startbtn" id="begin">进入任务</button><p style="font-size:11px">原创程序化场景 · 手机浏览器体验版</p></div></div>
 <div id="end"><div class="endcard"><div class="eyebrow">MISSION REPORT</div><h1 id="endtitle">任务完成</h1><p id="endtext"></p><button class="startbtn" onclick="location.reload()">重新开始</button></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
@@ -50,7 +50,7 @@ const gun=new THREE.Mesh(new THREE.BoxGeometry(.13,.13,.8),mat(0x171d21,.4,.6));
 const zombies=[];const zMat=mat(0x69796b),zDark=mat(0x343b36),zSkin=mat(0x84907d);
 function zombie(x,z){let g=new THREE.Group();scene.add(g);let body=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.72,3,7),zMat);body.position.y=1.1;g.add(body);let h=new THREE.Mesh(new THREE.SphereGeometry(.25,9,8),zSkin);h.position.y=1.83;g.add(h);for(let s of [-1,1]){let l=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.58,3,5),zDark);l.position.set(s*.18,.38,0);g.add(l);let a=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.48,3,5),zMat);a.position.set(s*.4,1.25,-.05);a.rotation.z=s*.65;g.add(a)}g.position.set(x,0,z);scene.add(g);zombies.push({g,hp:2,speed:1.0+Math.random()*.35,alive:true,phase:Math.random()*5})}
 for(let i=0;i<13;i++)zombie((Math.random()-.5)*13,-12-i*5);
-let hp=100,ammo=12,kills=0,aiming=false,sprinting=false,started=false,gameover=false,reloading=false,move={x:0,y:0},yaw=0,fireCD=0;
+let hp=100,ammo=12,kills=0,aiming=false,sprinting=false,started=false,gameover=false,reloading=false,move={x:0,y:0},yaw=0,cameraPitch=0,fireCD=0;
 const $=id=>document.getElementById(id);function hud(){$('health').textContent='生命 '+hp;$('ammo').textContent=ammo+' / 12';$('kills').textContent='已击退 '+kills}
 function finish(win){gameover=true;$('end').style.display='flex';$('endtitle').textContent=win?'撤离成功':'任务失败';$('endtext').textContent='击退感染者：'+kills+' 名。'+(win?'你成功抵达撤离区域。':'生命值耗尽，任务结束。')}
 function shoot(){if(!started||gameover||fireCD>0||reloading)return;if(ammo<=0){$('message').textContent='弹药耗尽，点击换弹';return}ammo--;fireCD=.32;hud();let best=null,bd=18;for(let z of zombies){if(!z.alive)continue;let p=z.g.position.clone().sub(player.position);let d=p.length();let forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));let dot=forward.dot(p.normalize());if(d<bd&&dot>(aiming?.78:.91)){bd=d;best=z}}if(best){best.hp--;best.g.rotation.x=.12;if(best.hp<=0){best.alive=false;scene.remove(best.g);kills++;hud();$('message').textContent='目标已清除，继续前进'}}}
@@ -58,9 +58,26 @@ $('fire').addEventListener('pointerdown',e=>{e.preventDefault();shoot()});$('aim
 $('reload').onclick=()=>{if(reloading||ammo===12)return;reloading=true;$('message').textContent='重新装填…';setTimeout(()=>{ammo=12;reloading=false;hud();$('message').textContent='继续前进'},1100)};
 $('sprint').addEventListener('pointerdown',()=>sprinting=true);$('sprint').addEventListener('pointerup',()=>sprinting=false);$('sprint').addEventListener('pointerleave',()=>sprinting=false);
 const stick=$('stick'),knob=$('knob');let stickId=null;function stickMove(e){let r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),max=42;if(len>max){dx=dx/len*max;dy=dy/len*max}move.x=dx/max;move.y=dy/max;knob.style.transform='translate('+dx+'px,'+dy+'px)'}stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);stickMove(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)stickMove(e)});function stickEnd(){stickId=null;move={x:0,y:0};knob.style.transform=''}stick.addEventListener('pointerup',stickEnd);stick.addEventListener('pointercancel',stickEnd);
+ // 右侧空白区域拖动视角：适配横屏触屏操作
+ let lookId=null,lastLookX=0,lastLookY=0;
+ renderer.domElement.addEventListener('pointerdown',e=>{
+  if(e.clientX<innerWidth*.38||!started||gameover)return;
+  lookId=e.pointerId;lastLookX=e.clientX;lastLookY=e.clientY;
+  renderer.domElement.setPointerCapture(lookId);
+ });
+ renderer.domElement.addEventListener('pointermove',e=>{
+  if(e.pointerId!==lookId)return;
+  const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;
+  lastLookX=e.clientX;lastLookY=e.clientY;
+  yaw-=dx*.006;
+  cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*.008,-.22,.28);
+ });
+ function endLook(e){if(e.pointerId===lookId)lookId=null}
+ renderer.domElement.addEventListener('pointerup',endLook);
+ renderer.domElement.addEventListener('pointercancel',endLook);
 let last=0;function loop(t){requestAnimationFrame(loop);let dt=Math.min((t-last)/1000,.04);last=t;if(!started){renderer.render(scene,camera);return}if(!gameover){fireCD=Math.max(0,fireCD-dt);let speed=sprinting?6.2:3.5;let f=-move.y*speed*dt,s=move.x*speed*dt;player.position.x+=Math.cos(yaw)*s+Math.sin(yaw)*f;player.position.z+=Math.sin(yaw)*s-Math.cos(yaw)*f;player.position.x=THREE.MathUtils.clamp(player.position.x,-8.5,8.5);player.position.z=THREE.MathUtils.clamp(player.position.z,-65,58);if(Math.abs(move.x)+Math.abs(move.y)>.1)player.rotation.y=yaw;
 for(let z of zombies){if(!z.alive)continue;let d=z.g.position.distanceTo(player.position);if(d>1.45){let dir=player.position.clone().sub(z.g.position);dir.y=0;dir.normalize();z.g.position.addScaledVector(dir,z.speed*dt);z.g.lookAt(player.position.x,0,player.position.z)}else{z.phase+=dt;if(z.phase>1.1){hp=Math.max(0,hp-7);hud();z.phase=0;if(hp<=0)finish(false)}}}
-let target=new THREE.Vector3(player.position.x-Math.sin(yaw)*5.8,2.8,player.position.z+Math.cos(yaw)*5.8);camera.position.lerp(target,.12);camera.lookAt(player.position.x+Math.sin(yaw)*3,1.4,player.position.z-Math.cos(yaw)*3);
+let camDist=aiming?4.5:5.8,camHeight=(aiming?2.35:2.8)+cameraPitch*4;let target=new THREE.Vector3(player.position.x-Math.sin(yaw)*camDist,camHeight,player.position.z+Math.cos(yaw)*camDist);camera.position.lerp(target,.16);camera.lookAt(player.position.x+Math.sin(yaw)*3,1.4-cameraPitch*2,player.position.z-Math.cos(yaw)*3);
 if(player.position.z<-60)finish(true)}
 renderer.render(scene,camera)}
 requestAnimationFrame(loop);
