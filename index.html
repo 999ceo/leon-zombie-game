@@ -185,6 +185,17 @@ const coldLamp= new THREE.PointLight(0x8ab8ce,1.8,18);coldLamp.position.set(7,3.
 const carBody=mat(0x303b40,.5,.35),carGlass=mat(0x17272d,.25,.4),tireMat=mat(0x101315);
 function addCar(x,z,rot=0){const car=new THREE.Group();const base=new THREE.Mesh(new THREE.BoxGeometry(2.05,.62,4.1),carBody);base.position.y=.62;car.add(base);const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.72,.68,2.05),carGlass);cabin.position.set(0,1.18,-.12);car.add(cabin);for(const side of [-1,1])for(const zz of [-1.35,1.35]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.18,12),tireMat);wheel.rotation.z=Math.PI/2;wheel.position.set(side*1.02,.38,zz);car.add(wheel);}car.position.set(x,0,z);car.rotation.y=rot;scene.add(car);}
 addCar(-5,-17,.12);addCar(5,-38,-.2);addCar(-5,13,.28);
+// 地下停车场区域：承重柱、顶棚、车位线与冷色照明
+const garageConcrete=mat(0x424b50),garageLine=mat(0xb9a875),garageLamp=mat(0x9fc5d4);
+box(0,6.2,-35,21,.35,24,garageConcrete);
+for(const x of [-8.5,-3,3,8.5])for(const z of [-25,-33,-41]){box(x,2.8,z,.55,5.6,.55,garageConcrete);box(x,5.65,z,.8,.12,.8,garageLine);}
+for(const x of [-6,0,6]){box(x,.025,-29,2.2,.025,.12,garageLine);box(x,.025,-39,2.2,.025,.12,garageLine);}
+for(const z of [-28,-36,-43]){const lamp=new THREE.PointLight(0xa7c9d8,1.15,12);lamp.position.set(0,5.5,z);scene.add(lamp);}
+// 海滨撤离区：集装箱、海堤与远处海面
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(55,30),new THREE.MeshStandardMaterial({color:0x244b59,roughness:.35,metalness:.15}));sea.rotation.x=-Math.PI/2;sea.position.set(0,-.12,-87);scene.add(sea);
+box(0,.35,-73,22,.7,2.2,garageConcrete);
+for(const [x,z,c] of [[-7,-64,0x5c5143],[0,-66,0x405c65],[7,-63,0x665447]]){const container=box(x,1.35,z,3,2.7,6,mat(c,.8,.25));for(let k=-1;k<=1;k++)box(x+k*.9,1.35,z-3.04,.045,2.4,.035,garageLine);}
+const beacon=new THREE.PointLight(0xffb66b,3,22);beacon.position.set(0,4,-72);scene.add(beacon);
 const dustGeo=new THREE.BufferGeometry(),dustCount=64,dustPos=new Float32Array(dustCount*3);
 for(let i=0;i<dustCount;i++){dustPos[i*3]=(Math.random()-.5)*20;dustPos[i*3+1]=.5+Math.random()*5;dustPos[i*3+2]=-65+Math.random()*125;}
 dustGeo.setAttribute('position',new THREE.BufferAttribute(dustPos,3));
