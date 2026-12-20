@@ -24,7 +24,7 @@
 .corner{width:66px;height:66px;border-radius:50%;font-size:12px}
 .fire-key{position:fixed;left:24px;top:88px;z-index:6}
 .top-right{position:fixed;right:22px;top:86px;z-index:6;display:flex;gap:10px}
-#rotateTip{display:none;position:fixed;inset:0;z-index:20;background:#071117ed;color:#fff;align-items:center;justify-content:center;text-align:center;font-size:20px;font-weight:800;padding:30px}
+#interact{font-size:12px}#bagBtn{font-size:12px}#objective{font-size:12px}#inventory .slot{background:#14232b;border:1px solid #ffffff24;border-radius:10px;padding:12px;min-height:74px}#inventory .slot small{color:#afc0c5}#extractBegin{margin-left:8px;background:#415d68}#rotateTip{display:none;position:fixed;inset:0;z-index:20;background:#071117ed;color:#fff;align-items:center;justify-content:center;text-align:center;font-size:20px;font-weight:800;padding:30px}
 @media(orientation:portrait){#rotateTip{display:flex}#message{top:17%}}
 @media(orientation:landscape){#rotateTip{display:none}}
 
@@ -54,8 +54,12 @@
 <button id="gyroBtn" class="startbtn">开启陀螺仪</button><button id="editLayout" class="startbtn">编辑操作布局</button>
 <button id="saveLayout" class="startbtn">保存布局</button><button id="resetLayout" class="startbtn">恢复默认</button>
 <button id="closeSettings" class="startbtn">关闭</button><small id="gyroStatus">陀螺仪默认关闭；iPhone 需点击按钮授权。</small></div>
+<button id="interact" class="act primary" style="position:fixed;right:112px;bottom:176px;z-index:7;display:none">拾取 / 交互</button>
+<button id="bagBtn" class="act" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:7;width:76px">背包</button>
+<div id="objective" class="panel" style="position:fixed;top:74px;left:50%;transform:translateX(-50%);z-index:3;max-width:52vw;text-align:center;pointer-events:none">主线任务：抵达撤离区域</div>
+<div id="inventory" style="display:none;position:fixed;inset:6%;z-index:18;background:#071117f2;border:1px solid #ffffff55;border-radius:16px;padding:18px;overflow:auto;backdrop-filter:blur(12px)"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">战术背包</h2><button id="bagClose" class="act">关闭</button></div><p id="bagStats" class="muted"></p><div id="bagContent" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"></div><button id="useMed" class="startbtn">使用急救包</button><button id="cycleWeapon" class="startbtn">切换武器</button></div>
 <div id="rotateTip">请将手机旋转至横屏体验</div>
-<div id="start"><div class="card"><div class="eyebrow">SURVIVAL HORROR · MOBILE</div><h1>LEON<br>DEAD ISLAND</h1><p>城市已失守。沿街道前进，避开感染者，抵达撤离区域。<br>横屏体验更佳 · 左侧移动 · 右侧拖动视角 · 按钮射击</p><button class="startbtn" id="begin">进入任务</button><p style="font-size:11px">原创程序化场景 · 手机浏览器体验版</p></div></div>
+<div id="start"><div class="card"><div class="eyebrow">SURVIVAL HORROR · MOBILE</div><h1>LEON<br>DEAD ISLAND</h1><p>剧情战役：追随 Leon 的撤离路线，逐步深入感染区。<br>撤离生存：搜集补给、管理弹药，在感染者包围前撤离。<br>左侧移动 · 右侧拖动视角 · 点击按钮操作</p><button class="startbtn" id="begin">剧情战役</button><button class="startbtn" id="extractBegin">撤离生存</button><p style="font-size:11px">原创程序化场景 · 手机浏览器体验版</p></div></div>
 <div id="end"><div class="endcard"><div class="eyebrow">MISSION REPORT</div><h1 id="endtitle">任务完成</h1><p id="endtext"></p><button class="startbtn" onclick="location.reload()">重新开始</button></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
@@ -151,6 +155,32 @@ function advanceLevel(n){level=n;const colors=[0x89979a,0x555e65,0x667d83];scene
 const $=id=>document.getElementById(id);function hud(){$('health').textContent='生命 '+hp;$('ammo').textContent=ammo+' / 12';$('kills').textContent='已击退 '+kills}
 function finish(win){gameover=true;$('end').style.display='flex';$('endtitle').textContent=win?'撤离成功':'任务失败';$('endtext').textContent='击退感染者：'+kills+' 名。'+(win?'你成功抵达撤离区域。':'生命值耗尽，任务结束。')}
 function shoot(){if(!started||gameover||layoutEditing||fireCD>0||reloading)return;if(ammo<=0){$('message').textContent='弹药耗尽，点击换弹';return}ammo--;fireCD=.32;hud();let best=null,bd=18;for(let z of zombies){if(!z.alive)continue;let p=z.g.position.clone().sub(player.position);let d=p.length();let forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));let dot=forward.dot(p.normalize());if(d<bd&&dot>(aiming?.78:.91)){bd=d;best=z}}muzzle.visible=true;muzzleTime=.065;gunKick=.09; if(best){best.hp--;best.stun=.32;best.g.rotation.x=.12;if(best.hp<=0){best.alive=false;best.g.rotation.x=.22;best.g.position.y=-.35;kills++;hud();$('message').textContent='感染者已被击退，继续前进'}}}
+
+let gameMode="campaign",supplies=0,medkits=1,currentWeapon=0;
+const weapons=[{name:"手枪",mag:12,capacity:12,reserve:60,damage:1,range:18,rate:.32},{name:"突击步枪",mag:30,capacity:30,reserve:120,damage:2,range:30,rate:.12},{name:"霰弹枪",mag:6,capacity:6,reserve:30,damage:3,range:9,rate:.72}];
+const loot=[];
+function addLoot(x,z,type){const g=new THREE.Group();g.position.set(x,.15,z);const c=new THREE.Mesh(new THREE.BoxGeometry(.72,.42,.62),mat(type==="med"?0x647d62:type==="intel"?0x8c7041:0x526a78));c.position.y=.28;g.add(c);const stripe=new THREE.Mesh(new THREE.BoxGeometry(.74,.055,.64),mat(0xc4a86c));stripe.position.y=.34;g.add(stripe);const lamp=new THREE.PointLight(0xd8b46e,.55,3);lamp.position.y=.8;g.add(lamp);scene.add(g);loot.push({g,type,taken:false});}
+addLoot(-4,-8,"ammo");addLoot(4,-22,"med");addLoot(-4,-34,"intel");addLoot(4,-48,"ammo");addLoot(-3,-55,"intel");addLoot(-3,-61,"intel");addLoot(3,-68,"med");
+function weapon(){return weapons[currentWeapon]}
+function updateAmmo(){ammo=weapon().mag;$("ammo").textContent=ammo+" / "+weapon().capacity+" · "+weapon().name}
+function objectiveText(){$("objective").textContent=gameMode==="extraction"?"撤离任务：搜集物资 "+supplies+"/3 · 前往海滨撤离点":"剧情战役 · "+levelNames[level-1]+"：清除感染者并向前推进";}
+function renderInventory(){$("bagStats").textContent="生命 "+hp+"　急救包 "+medkits+"　任务物资 "+supplies+"/3";$("bagContent").innerHTML=weapons.map((w,i)=>'<div class="slot"><strong>'+w.name+(i===currentWeapon?'（装备中）':'')+'</strong><small>弹匣 '+w.mag+'/'+w.capacity+' · 备用 '+w.reserve+'</small></div>').join('')+'<div class="slot"><strong>急救包</strong><small>'+medkits+' 个</small></div><div class="slot"><strong>任务物资</strong><small>'+supplies+' / 3 份</small></div>';}
+function switchWeapon(){currentWeapon=(currentWeapon+1)%weapons.length;updateAmmo();renderInventory();$("message").textContent="已切换："+weapon().name;}
+function reloadWeapon(){const w=weapon();if(reloading||w.mag===w.capacity||w.reserve<=0)return;reloading=true;$("message").textContent="正在装填 "+w.name+"…";setTimeout(()=>{const n=Math.min(w.capacity-w.mag,w.reserve);w.mag+=n;w.reserve-=n;reloading=false;updateAmmo();renderInventory();$("message").textContent="装填完成";},850);}
+function useMedkit(){if(medkits<=0||hp>=100){$("message").textContent=medkits<=0?"没有急救包":"生命值已满";return;}medkits--;hp=Math.min(100,hp+35);hud();renderInventory();}
+function nearestLoot(){let best=null,dist=2.8;for(const item of loot){if(item.taken)continue;const d=item.g.position.distanceTo(player.position);if(d<dist){dist=d;best=item;}}return best;}
+function interact(){if(!started||gameover||layoutEditing)return;const item=nearestLoot();if(item){item.taken=true;item.g.visible=false;if(item.type==="ammo"){weapons[0].reserve+=18;weapons[1].reserve+=45;weapons[2].reserve+=8;$("message").textContent="搜到弹药补给";}if(item.type==="med"){medkits++;$("message").textContent="获得急救包";}if(item.type==="intel"){supplies++;$("message").textContent="取得任务物资";}renderInventory();objectiveText();return;}if(player.position.z<-69){if(gameMode==="campaign"||supplies>=3)finish(true);else $("message").textContent="撤离条件未满足：还需要 "+(3-supplies)+" 份任务物资";}else $("message").textContent="附近没有可拾取物资";}
+shoot=function(){if(!started||gameover||layoutEditing||fireCD>0||reloading)return;const w=weapon();if(w.mag<=0){$("message").textContent="弹匣已空，请换弹";return;}w.mag--;fireCD=w.rate;updateAmmo();let best=null,bd=w.range;for(const z of zombies){if(!z.alive)continue;const p=z.g.position.clone().sub(player.position);const d=p.length();const dot=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw)).dot(p.normalize());if(d<bd&&dot>(aiming?.76:.9)){bd=d;best=z;}}muzzle.visible=true;muzzleTime=.065;gunKick=.09;if(best){best.hp-=w.damage;best.stun=.32;if(best.hp<=0){best.alive=false;best.g.position.y=-.35;kills++;hud();$("message").textContent="感染者已被击倒";}}};
+$("reload").onclick=reloadWeapon;$("interact").addEventListener("pointerdown",e=>{e.preventDefault();interact();});
+$("bagBtn").onclick=()=>{renderInventory();$("inventory").style.display="block";};$("bagClose").onclick=()=>$("inventory").style.display="none";
+$("useMed").onclick=useMedkit;$("cycleWeapon").onclick=switchWeapon;
+$("view").insertAdjacentHTML("afterend",'<button class="act corner" id="weaponBtn">切枪</button>');$("weaponBtn").onclick=switchWeapon;
+$("extractBegin").onclick=()=>{gameMode="extraction";started=true;$("start").style.display="none";objectiveText();$("message").textContent="搜集至少 3 份任务物资，再前往海滨撤离点";try{screen.orientation?.lock?.("landscape").catch(()=>{});}catch(e){}};
+$("begin").onclick=()=>{gameMode="campaign";started=true;$("start").style.display="none";objectiveText();$("message").textContent="剧情战役开始：跟随路线深入感染区";try{screen.orientation?.lock?.("landscape").catch(()=>{});}catch(e){}};
+addEventListener("keydown",e=>{if(e.key.toLowerCase()==="e")interact();if(e.key.toLowerCase()==="q")switchWeapon();if(e.key.toLowerCase()==="i"){renderInventory();$("inventory").style.display=$("inventory").style.display==="block"?"none":"block";}});
+const baseAdvanceLevel=advanceLevel;advanceLevel=function(n){baseAdvanceLevel(n);objectiveText();if(gameMode==="campaign")$("message").textContent=n===2?"剧情推进：Leon 进入地下停车场，寻找通往海滨的出口":"剧情推进：抵达海滨，撤离点就在前方";};
+updateAmmo();objectiveText();
+
 $('fire').addEventListener('pointerdown',e=>{e.preventDefault();shoot()});
 $('aim').addEventListener('pointerdown',()=>{aiming=true;$('cross').style.fontSize='18px'});
 $('aim').addEventListener('pointerup',()=>{aiming=false;$('cross').style.fontSize='23px'});
@@ -204,7 +234,7 @@ const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.105,8,8),new THREE.MeshBas
 let muzzleTime=0,gunKick=0,damageFlash=0;
 const damageLayer=document.createElement('div');damageLayer.style.cssText='position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(ellipse,transparent 45%,rgba(150,20,15,.55))';document.body.appendChild(damageLayer);
 let last=0;function loop(t){requestAnimationFrame(loop);let dt=Math.min((t-last)/1000,.04);last=t;if(!started){renderer.render(scene,camera);return}if(!gameover){fireCD=Math.max(0,fireCD-dt);let speed=crouching?1.7:(sprinting?6.2:3.5);let f=-move.y*speed*dt,s=move.x*speed*dt;player.position.x+=Math.cos(yaw)*s+Math.sin(yaw)*f;player.position.z+=Math.sin(yaw)*s-Math.cos(yaw)*f;player.position.x=THREE.MathUtils.clamp(player.position.x,-8.5,8.5);player.position.z=THREE.MathUtils.clamp(player.position.z,-78,58);if(Math.abs(move.x)+Math.abs(move.y)>.1)player.rotation.y=yaw;player.position.y=0;
-for(let z of zombies){if(!z.alive)continue;let d=z.g.position.distanceTo(player.position);z.phase+=dt;const moving=d>1.45;if(z.stun>0)z.stun=Math.max(0,z.stun-dt);if(moving&&z.stun<=0){let dir=player.position.clone().sub(z.g.position);dir.y=0;dir.normalize();z.g.position.addScaledVector(dir,z.speed*dt);z.g.lookAt(player.position.x,0,player.position.z)}z.body.position.y=1.08+Math.sin(z.phase*5)*.035;z.head.rotation.x=Math.sin(z.phase*3)*.045;z.arms[0].rotation.z=-.58+Math.sin(z.phase*5)*.18;z.arms[1].rotation.z=.58-Math.sin(z.phase*5)*.18;z.legs[0].rotation.x=Math.sin(z.phase*5)*.22;z.legs[1].rotation.x=-Math.sin(z.phase*5)*.22;if(!moving){z.attack+=dt;if(z.attack>1.05){hp=Math.max(0,hp-7);damageFlash=.35;hud();z.attack=0;if(hp<=0)finish(false)}}}
+for(let z of zombies){if(!z.alive)continue;let d=z.g.position.distanceTo(player.position);z.phase+=dt;const moving=d>1.45;if(z.stun>0)z.stun=Math.max(0,z.stun-dt);if(moving&&d<30&&z.stun<=0){let dir=player.position.clone().sub(z.g.position);dir.y=0;dir.normalize();z.g.position.addScaledVector(dir,z.speed*dt);z.g.lookAt(player.position.x,0,player.position.z)}z.body.position.y=1.08+Math.sin(z.phase*5)*.035;z.head.rotation.x=Math.sin(z.phase*3)*.045;z.arms[0].rotation.z=-.58+Math.sin(z.phase*5)*.18;z.arms[1].rotation.z=.58-Math.sin(z.phase*5)*.18;z.legs[0].rotation.x=Math.sin(z.phase*5)*.22;z.legs[1].rotation.x=-Math.sin(z.phase*5)*.22;if(!moving){z.attack+=dt;if(z.attack>1.05){hp=Math.max(0,hp-7);damageFlash=.35;hud();z.attack=0;if(hp<=0)finish(false)}}}
 if(viewMode==='first'){
  const eye=new THREE.Vector3(player.position.x+Math.sin(yaw)*.12,player.position.y+(crouching?1.72:2.05),player.position.z-Math.cos(yaw)*.12);
  camera.position.lerp(eye,.28);
@@ -217,7 +247,8 @@ if(viewMode==='first'){
 }
 if(player.position.z<-19&&level===1)advanceLevel(2);
 if(player.position.z<-42&&level===2)advanceLevel(3);
-if(player.position.z<-72&&level===3)finish(true)}
+if(player.position.z<-72&&level===3){if(gameMode==="campaign")finish(true);else if(supplies>=3)finish(true);else $("message").textContent="撤离点已到达，但还缺少 "+(3-supplies)+" 份物资"}
+if(nearestLoot())$("interact").style.display="block";else $("interact").style.display="none";}
 muzzleTime=Math.max(0,muzzleTime-dt);muzzle.visible=muzzleTime>0;gunKick=Math.max(0,gunKick-dt*.65);gun.position.z=-.36+gunKick;damageFlash=Math.max(0,damageFlash-dt);damageLayer.style.opacity=String(Math.min(.55,damageFlash*1.5));dust.rotation.y+=dt*.008;warmLamp.intensity=1.7+Math.sin(t*.004)*.25;coldLamp.intensity=1.45+Math.sin(t*.003+1)*.2;renderer.render(scene,camera)}
 requestAnimationFrame(loop);
 $('begin').onclick=()=>{$('start').style.display='none';started=true;try{screen.orientation?.lock?.('landscape').catch(()=>{})}catch(e){}$('message').textContent='左下移动 · 左上开火 · 右上开镜/切换视角 · 右下动作'};
