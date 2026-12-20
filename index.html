@@ -134,7 +134,7 @@ part(gun,new THREE.BoxGeometry(.07,.035,.24),rubber,0,.11,-.17);
 part(gun,new THREE.BoxGeometry(.045,.045,.035),metal,0,.12,-.04);
 part(gun,new THREE.BoxGeometry(.04,.04,.035),metal,0,.12,-.3);
 const zombies=[];const zMat=mat(0x69796b),zDark=mat(0x343b36),zSkin=mat(0x84907d);
-function zombie(x,z){let g=new THREE.Group();scene.add(g);let body=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.72,3,7),zMat);body.position.y=1.1;g.add(body);let h=new THREE.Mesh(new THREE.SphereGeometry(.25,9,8),zSkin);h.position.y=1.83;g.add(h);for(let s of [-1,1]){let l=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.58,3,5),zDark);l.position.set(s*.18,.38,0);g.add(l);let a=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.48,3,5),zMat);a.position.set(s*.4,1.25,-.05);a.rotation.z=s*.65;g.add(a)}g.position.set(x,0,z);scene.add(g);zombies.push({g,hp:2,speed:1.0+Math.random()*.35,alive:true,phase:Math.random()*5})}
+function zombie(x,z){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.7,4,9),zMat);body.position.y=1.08;g.add(body);const h=new THREE.Mesh(new THREE.SphereGeometry(.235,12,10),zSkin);h.position.set(0,1.82,-.015);g.add(h);const jaw=new THREE.Mesh(new THREE.BoxGeometry(.14,.07,.1),zDark);jaw.position.set(0,1.69,-.19);g.add(jaw);const arms=[],legs=[];for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.58,4,7),zDark);leg.position.set(side*.17,.4,0);g.add(leg);legs.push(leg);const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.115,.5,4,7),zMat);arm.position.set(side*.39,1.22,-.06);arm.rotation.z=side*.58;g.add(arm);arms.push(arm);}g.position.set(x,0,z);scene.add(g);zombies.push({g,body,head:h,arms,legs,hp:3,speed:1.05+Math.random()*.45,alive:true,phase:Math.random()*6,attack:0,stun:0});}
 for(let i=0;i<13;i++)zombie((Math.random()-.5)*13,-12-i*5);
 let hp=100,ammo=12,kills=0,aiming=false,sprinting=false,started=false,gameover=false,reloading=false,move={x:0,y:0},yaw=0,cameraPitch=0,fireCD=0,viewMode="third",crouching=false;
 let gyroEnabled=false,gyroBase=null,gyroLast=0,gyroSensitivity=8,layoutEditing=false,level=1;
@@ -150,7 +150,7 @@ function advanceLevel(n){level=n;const colors=[0x89979a,0x555e65,0x667d83];scene
 
 const $=id=>document.getElementById(id);function hud(){$('health').textContent='生命 '+hp;$('ammo').textContent=ammo+' / 12';$('kills').textContent='已击退 '+kills}
 function finish(win){gameover=true;$('end').style.display='flex';$('endtitle').textContent=win?'撤离成功':'任务失败';$('endtext').textContent='击退感染者：'+kills+' 名。'+(win?'你成功抵达撤离区域。':'生命值耗尽，任务结束。')}
-function shoot(){if(!started||gameover||layoutEditing||fireCD>0||reloading)return;if(ammo<=0){$('message').textContent='弹药耗尽，点击换弹';return}ammo--;fireCD=.32;hud();let best=null,bd=18;for(let z of zombies){if(!z.alive)continue;let p=z.g.position.clone().sub(player.position);let d=p.length();let forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));let dot=forward.dot(p.normalize());if(d<bd&&dot>(aiming?.78:.91)){bd=d;best=z}}if(best){best.hp--;best.g.rotation.x=.12;if(best.hp<=0){best.alive=false;scene.remove(best.g);kills++;hud();$('message').textContent='目标已清除，继续前进'}}}
+function shoot(){if(!started||gameover||layoutEditing||fireCD>0||reloading)return;if(ammo<=0){$('message').textContent='弹药耗尽，点击换弹';return}ammo--;fireCD=.32;hud();let best=null,bd=18;for(let z of zombies){if(!z.alive)continue;let p=z.g.position.clone().sub(player.position);let d=p.length();let forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));let dot=forward.dot(p.normalize());if(d<bd&&dot>(aiming?.78:.91)){bd=d;best=z}}muzzle.visible=true;muzzleTime=.065;gunKick=.09; if(best){best.hp--;best.stun=.32;best.g.rotation.x=.12;if(best.hp<=0){best.alive=false;best.g.rotation.x=.22;best.g.position.y=-.35;kills++;hud();$('message').textContent='感染者已被击退，继续前进'}}}
 $('fire').addEventListener('pointerdown',e=>{e.preventDefault();shoot()});
 $('aim').addEventListener('pointerdown',()=>{aiming=true;$('cross').style.fontSize='18px'});
 $('aim').addEventListener('pointerup',()=>{aiming=false;$('cross').style.fontSize='23px'});
@@ -177,8 +177,23 @@ const stick=$('stick'),knob=$('knob');let stickId=null;function stickMove(e){let
  function endLook(e){if(e.pointerId===lookId)lookId=null}
  renderer.domElement.addEventListener('pointerup',endLook);
  renderer.domElement.addEventListener('pointercancel',endLook);
-let last=0;function loop(t){requestAnimationFrame(loop);let dt=Math.min((t-last)/1000,.04);last=t;if(!started){renderer.render(scene,camera);return}if(!gameover){fireCD=Math.max(0,fireCD-dt);let speed=crouching?1.7:(sprinting?6.2:3.5);let f=-move.y*speed*dt,s=move.x*speed*dt;player.position.x+=Math.cos(yaw)*s+Math.sin(yaw)*f;player.position.z+=Math.sin(yaw)*s-Math.cos(yaw)*f;player.position.x=THREE.MathUtils.clamp(player.position.x,-8.5,8.5);player.position.z=THREE.MathUtils.clamp(player.position.z,-78,58);if(Math.abs(move.x)+Math.abs(move.y)>.1)player.rotation.y=yaw;
-for(let z of zombies){if(!z.alive)continue;let d=z.g.position.distanceTo(player.position);if(d>1.45){let dir=player.position.clone().sub(z.g.position);dir.y=0;dir.normalize();z.g.position.addScaledVector(dir,z.speed*dt);z.g.lookAt(player.position.x,0,player.position.z)}else{z.phase+=dt;if(z.phase>1.1){hp=Math.max(0,hp-7);hud();z.phase=0;if(hp<=0)finish(false)}}}
+// V6视觉与反馈层：轻量环境灯、街道车辆、空气尘埃和枪口闪光
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+scene.fog=new THREE.FogExp2(0x89979a,.012);
+const warmLamp= new THREE.PointLight(0xffb36a,2.2,15);warmLamp.position.set(-7,4.1,-9);scene.add(warmLamp);
+const coldLamp= new THREE.PointLight(0x8ab8ce,1.8,18);coldLamp.position.set(7,3.8,-31);scene.add(coldLamp);
+const carBody=mat(0x303b40,.5,.35),carGlass=mat(0x17272d,.25,.4),tireMat=mat(0x101315);
+function addCar(x,z,rot=0){const car=new THREE.Group();const base=new THREE.Mesh(new THREE.BoxGeometry(2.05,.62,4.1),carBody);base.position.y=.62;car.add(base);const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.72,.68,2.05),carGlass);cabin.position.set(0,1.18,-.12);car.add(cabin);for(const side of [-1,1])for(const zz of [-1.35,1.35]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.18,12),tireMat);wheel.rotation.z=Math.PI/2;wheel.position.set(side*1.02,.38,zz);car.add(wheel);}car.position.set(x,0,z);car.rotation.y=rot;scene.add(car);}
+addCar(-5,-17,.12);addCar(5,-38,-.2);addCar(-5,13,.28);
+const dustGeo=new THREE.BufferGeometry(),dustCount=64,dustPos=new Float32Array(dustCount*3);
+for(let i=0;i<dustCount;i++){dustPos[i*3]=(Math.random()-.5)*20;dustPos[i*3+1]=.5+Math.random()*5;dustPos[i*3+2]=-65+Math.random()*125;}
+dustGeo.setAttribute('position',new THREE.BufferAttribute(dustPos,3));
+const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xc5c6b8,size:.045,transparent:true,opacity:.28,depthWrite:false}));scene.add(dust);
+const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.105,8,8),new THREE.MeshBasicMaterial({color:0xffc36b}));muzzle.position.set(0,.04,-.43);muzzle.visible=false;gun.add(muzzle);
+let muzzleTime=0,gunKick=0,damageFlash=0;
+const damageLayer=document.createElement('div');damageLayer.style.cssText='position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(ellipse,transparent 45%,rgba(150,20,15,.55))';document.body.appendChild(damageLayer);
+let last=0;function loop(t){requestAnimationFrame(loop);let dt=Math.min((t-last)/1000,.04);last=t;if(!started){renderer.render(scene,camera);return}if(!gameover){fireCD=Math.max(0,fireCD-dt);let speed=crouching?1.7:(sprinting?6.2:3.5);let f=-move.y*speed*dt,s=move.x*speed*dt;player.position.x+=Math.cos(yaw)*s+Math.sin(yaw)*f;player.position.z+=Math.sin(yaw)*s-Math.cos(yaw)*f;player.position.x=THREE.MathUtils.clamp(player.position.x,-8.5,8.5);player.position.z=THREE.MathUtils.clamp(player.position.z,-78,58);if(Math.abs(move.x)+Math.abs(move.y)>.1)player.rotation.y=yaw;player.position.y=0;
+for(let z of zombies){if(!z.alive)continue;let d=z.g.position.distanceTo(player.position);z.phase+=dt;const moving=d>1.45;if(z.stun>0)z.stun=Math.max(0,z.stun-dt);if(moving&&z.stun<=0){let dir=player.position.clone().sub(z.g.position);dir.y=0;dir.normalize();z.g.position.addScaledVector(dir,z.speed*dt);z.g.lookAt(player.position.x,0,player.position.z)}z.body.position.y=1.08+Math.sin(z.phase*5)*.035;z.head.rotation.x=Math.sin(z.phase*3)*.045;z.arms[0].rotation.z=-.58+Math.sin(z.phase*5)*.18;z.arms[1].rotation.z=.58-Math.sin(z.phase*5)*.18;z.legs[0].rotation.x=Math.sin(z.phase*5)*.22;z.legs[1].rotation.x=-Math.sin(z.phase*5)*.22;if(!moving){z.attack+=dt;if(z.attack>1.05){hp=Math.max(0,hp-7);damageFlash=.35;hud();z.attack=0;if(hp<=0)finish(false)}}}
 if(viewMode==='first'){
  const eye=new THREE.Vector3(player.position.x+Math.sin(yaw)*.12,player.position.y+(crouching?1.72:2.05),player.position.z-Math.cos(yaw)*.12);
  camera.position.lerp(eye,.28);
@@ -192,7 +207,7 @@ if(viewMode==='first'){
 if(player.position.z<-19&&level===1)advanceLevel(2);
 if(player.position.z<-42&&level===2)advanceLevel(3);
 if(player.position.z<-72&&level===3)finish(true)}
-renderer.render(scene,camera)}
+muzzleTime=Math.max(0,muzzleTime-dt);muzzle.visible=muzzleTime>0;gunKick=Math.max(0,gunKick-dt*.65);gun.position.z=-.36+gunKick;damageFlash=Math.max(0,damageFlash-dt);damageLayer.style.opacity=String(Math.min(.55,damageFlash*1.5));dust.rotation.y+=dt*.008;warmLamp.intensity=1.7+Math.sin(t*.004)*.25;coldLamp.intensity=1.45+Math.sin(t*.003+1)*.2;renderer.render(scene,camera)}
 requestAnimationFrame(loop);
 $('begin').onclick=()=>{$('start').style.display='none';started=true;try{screen.orientation?.lock?.('landscape').catch(()=>{})}catch(e){}$('message').textContent='左下移动 · 左上开火 · 右上开镜/切换视角 · 右下动作'};
 $("settingsBtn").onclick=()=>{$("settingsPanel").style.display="block";};
