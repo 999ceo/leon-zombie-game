@@ -39,14 +39,68 @@ for(let z=-70;z<75;z+=12){box(-1,.012,z, .12,.02,5,mat(0x9c9a7c));box(1,.012,z,.
 for(let side of [-1,1]){box(side*11,2,0,1,4,150,concrete);for(let z=-58;z<70;z+=18){let h=12+Math.random()*10,w=8+Math.random()*3;box(side*17,h/2,z,w,h,14,brick);for(let y=3;y<h-2;y+=3)for(let x=-2;x<=2;x+=2){box(side*17+x,y,z-7.06,.9,1.4,.08,glass)}box(side*17, h+0.3,z, w+.5,.35,14,dark)}}
 for(let i=0;i<25;i++){let z=-58+Math.random()*125,x=(Math.random()-.5)*16;if(Math.abs(x)<3)x+=Math.sign(x||1)*4;let b=box(x,.45,z,1+Math.random()*1.4,.8+Math.random(),1.4+Math.random()*2,i%3?dark:yellow);b.rotation.y=Math.random()*2}
 for(let i=0;i<10;i++){let x=(Math.random()-.5)*14,z=-50+Math.random()*105;let pole=box(x,2.2,z,.12,4.4,.12,dark);box(x,4.4,z,.8,.12,.3,yellow)}
-// Leon stylized third-person character
+// Leon：原创高细节第三人称角色模型（程序化网格，非占位胶囊体）
 const player=new THREE.Group();scene.add(player);
-const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.75,4,8),cloth);torso.position.y=1.35;player.add(torso);
-const head=new THREE.Mesh(new THREE.SphereGeometry(.28,12,10),skin);head.position.y=2.05;player.add(head);
-const hair=new THREE.Mesh(new THREE.SphereGeometry(.29,10,8),dark);hair.scale.set(1, .55,1);hair.position.set(0,2.23,-.02);player.add(hair);
-for(let x of [-.2,.2]){let leg=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.65,3,6),dark);leg.position.set(x,.48,0);player.add(leg);let arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.58,3,6),cloth);arm.position.set(x*.0+(x<0?-.48:.48),1.42,-.12);arm.rotation.z=x<0?-.22:.22;player.add(arm)}
-player.position.set(0,0,55);
-const gun=new THREE.Mesh(new THREE.BoxGeometry(.13,.13,.8),mat(0x171d21,.4,.6));gun.position.set(.36,1.55,-.48);player.add(gun);
+const jacket=mat(0x303b43,.92),jacketDark=mat(0x202a31),pants=mat(0x252b30),leather=mat(0x171d21,.72),skinTone=mat(0xb98568),hairMat=mat(0x332a25),hairHi=mat(0x514037),metal=mat(0x343c42,.32,.78),rubber=mat(0x111619),seam=mat(0x667078),eyeMat=mat(0x17191b);
+function part(parent,geo,ma,x,y,z,rx=0,ry=0,rz=0){const o=new THREE.Mesh(geo,ma);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);parent.add(o);return o}
+function limb(parent,x,y,z,len,r,ma,rx=0,rz=0){return part(parent,new THREE.CapsuleGeometry(r,len,5,10),ma,x,y,z,rx,0,rz)}
+// boots and articulated legs
+for(const s of [-1,1]){
+ const leg=new THREE.Group();leg.position.set(s*.22,.88,0);player.add(leg);
+ limb(leg,0,-.19,0,.48,.145,pants);
+ part(leg,new THREE.BoxGeometry(.31,.18,.48),leather,0,-.53,-.105);
+ part(leg,new THREE.BoxGeometry(.32,.07,.49),rubber,0,-.63,-.105);
+ part(leg,new THREE.BoxGeometry(.31,.12,.18),jacketDark,0,.04,0);
+ // knee reinforcement
+ part(leg,new THREE.BoxGeometry(.27,.22,.07),jacketDark,0,-.25,-.135);
+}
+// hips and detailed tactical trousers
+part(player,new THREE.BoxGeometry(.58,.34,.34),pants,0,.98,0);
+part(player,new THREE.BoxGeometry(.67,.11,.39),leather,0,1.12,0);
+for(let s of [-1,1])part(player,new THREE.BoxGeometry(.12,.12,.08),metal,s*.25,1.12,-.21);
+// torso layered jacket, chest and shoulder silhouette
+part(player,new THREE.BoxGeometry(.78,.83,.43),jacket,0,1.57,0);
+part(player,new THREE.BoxGeometry(.68,.38,.055),jacketDark,0,1.72,-.235);
+part(player,new THREE.BoxGeometry(.055,.78,.045),seam,0,1.57,-.263);
+part(player,new THREE.BoxGeometry(.22,.26,.08),jacketDark,-.22,1.78,-.28);
+part(player,new THREE.BoxGeometry(.22,.26,.08),jacketDark,.22,1.78,-.28);
+for(let s of [-1,1]){
+ part(player,new THREE.BoxGeometry(.19,.3,.12),jacket,s*.48,1.82,0);
+ // upper arms, forearms and gloves
+ limb(player,s*.49,1.49,0,.38,.135,jacket,0, s*.1);
+ limb(player,s*.48,1.18,-.13,.32,.105,jacketDark,0,s*-.12);
+ part(player,new THREE.BoxGeometry(.19,.13,.18),leather,s*.48,1.0,-.17);
+ // arm seams / elbow pads
+ part(player,new THREE.BoxGeometry(.22,.13,.12),jacket,s*.49,1.31,-.11);
+}
+// neck and head with facial planes
+part(player,new THREE.CylinderGeometry(.105,.12,.2,10),skinTone,0,2.08,0);
+const head=new THREE.Group();head.position.set(0,2.31,-.015);player.add(head);
+part(head,new THREE.SphereGeometry(.245,18,14),skinTone,0,0,0);
+part(head,new THREE.SphereGeometry(.25,16,10,0,Math.PI*2,0,Math.PI*.52),hairMat,0,.075,.015);
+// swept layered hair locks
+for(let i=0;i<7;i++){let x=(i-3)*.055;part(head,new THREE.SphereGeometry(.105,9,7),i%2?hairMat:hairHi,x,.16,-.055-Math.abs(i-3)*.006,-.18,0,(i-3)*-.12).scale.set(.72,.55,1.45)}
+// ears, brows, eyes, nose and jaw detail
+for(let s of [-1,1]){
+ part(head,new THREE.SphereGeometry(.052,8,8),skinTone,s*.235,-.015,0);
+ part(head,new THREE.BoxGeometry(.09,.025,.025),hairMat,s*.085,.045,-.218,0,0,s*-.08);
+ part(head,new THREE.SphereGeometry(.018,8,6),eyeMat,s*.082,-.005,-.225);
+}
+part(head,new THREE.ConeGeometry(.035,.095,8),skinTone,0,-.045,-.235,Math.PI/2);
+part(head,new THREE.BoxGeometry(.13,.025,.025),hairMat,0,-.12,-.205);
+// tactical straps, radio, belt pouches and holster
+part(player,new THREE.BoxGeometry(.09,.78,.055),leather,-.25,1.57,-.27,0,0,-.12);
+part(player,new THREE.BoxGeometry(.09,.78,.055),leather,.25,1.57,-.27,0,0,.12);
+for(let s of [-1,1]){part(player,new THREE.BoxGeometry(.17,.18,.12),leather,s*.34,1.15,-.24);part(player,new THREE.BoxGeometry(.13,.2,.13),jacketDark,s*.42,1.55,.17)}
+part(player,new THREE.BoxGeometry(.22,.28,.1),jacketDark,-.47,1.6,-.02);
+part(player,new THREE.BoxGeometry(.12,.08,.08),metal,-.47,1.67,-.09);
+// detailed handgun held forward
+const gun=new THREE.Group();gun.position.set(.38,1.43,-.36);player.add(gun);
+part(gun,new THREE.BoxGeometry(.13,.13,.48),metal,0,.035,-.16);
+part(gun,new THREE.BoxGeometry(.115,.2,.13),leather,0,-.095,-.015,-.18);
+part(gun,new THREE.BoxGeometry(.07,.035,.24),rubber,0,.11,-.17);
+part(gun,new THREE.BoxGeometry(.045,.045,.035),metal,0,.12,-.04);
+part(gun,new THREE.BoxGeometry(.04,.04,.035),metal,0,.12,-.3);
 const zombies=[];const zMat=mat(0x69796b),zDark=mat(0x343b36),zSkin=mat(0x84907d);
 function zombie(x,z){let g=new THREE.Group();scene.add(g);let body=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.72,3,7),zMat);body.position.y=1.1;g.add(body);let h=new THREE.Mesh(new THREE.SphereGeometry(.25,9,8),zSkin);h.position.y=1.83;g.add(h);for(let s of [-1,1]){let l=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.58,3,5),zDark);l.position.set(s*.18,.38,0);g.add(l);let a=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.48,3,5),zMat);a.position.set(s*.4,1.25,-.05);a.rotation.z=s*.65;g.add(a)}g.position.set(x,0,z);scene.add(g);zombies.push({g,hp:2,speed:1.0+Math.random()*.35,alive:true,phase:Math.random()*5})}
 for(let i=0;i<13;i++)zombie((Math.random()-.5)*13,-12-i*5);
