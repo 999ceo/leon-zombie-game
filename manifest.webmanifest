@@ -1,0 +1,23 @@
+{
+  "name": "LEON 3D：尸潮突围",
+  "short_name": "LEON 3D",
+  "description": "第三人称 3D 生存射击小游戏",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#10191d",
+  "theme_color": "#10191d",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>LEON 3D：尸潮突围</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#10191d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LEON 3D">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080e12;color:#eef4f5;font-family:system-ui,-apple-system,sans-serif;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;z-index:3}
+.pill{background:#071117c9;border:1px solid #82949a66;border-radius:10px;padding:8px 11px;font-size:13px;text-shadow:0 1px 3px #000}
+#cross{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:25px;color:#f5e4b2;pointer-events:none;z-index:2;text-shadow:0 0 5px #000}
+#hint{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#071117c9;padding:8px 12px;border-radius:9px;font-size:12px;color:#d2dddf;white-space:nowrap;z-index:3}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#050b10d9;z-index:5;padding:20px}
+.panel{max-width:440px;text-align:center;background:#1b292f;border:1px solid #7a8c91;border-radius:16px;padding:24px;box-shadow:0 20px 60px #000a}
+.panel h1{margin:0 0 10px;font-size:25px}.panel p{font-size:14px;line-height:1.7;color:#d4dfe1}
+button{border:0;border-radius:10px;background:#d5a64c;color:#172026;padding:12px 20px;font-weight:800;font-size:15px}
+#mobile{position:fixed;bottom:60px;left:14px;right:14px;display:none;justify-content:space-between;align-items:end;z-index:4;pointer-events:none}
+#stick{width:116px;height:116px;border-radius:50%;background:#d8e5e533;border:2px solid #d8e5e577;position:relative;pointer-events:auto;touch-action:none}
+#knob{position:absolute;width:48px;height:48px;border-radius:50%;background:#e6ececaa;left:32px;top:32px}
+#fire{width:82px;height:82px;border-radius:50%;background:#b94e3d;color:white;pointer-events:auto;touch-action:none}
+#reload{background:#e1e7e5;color:#18252a;padding:11px 13px;pointer-events:auto}
+@media(pointer:coarse){#mobile{display:flex}#hint{bottom:190px;white-space:normal;text-align:center;width:90%}}
+</style>
+</head>
+<body>
+<div id="game"></div><div id="cross">＋</div>
+<div id="hud"><div class="pill">❤️ 生命 <b id="hp">100</b></div><div class="pill">🔫 弹药 <b id="ammo">12 / 12</b></div><div class="pill">☠ 击退 <b id="score">0</b></div><div class="pill">波次 <b id="wave">1</b></div></div>
+<div id="hint">WASD 移动 · 鼠标控制视角 · 左键射击 · R 换弹</div>
+<div id="mobile"><div id="stick"><div id="knob"></div></div><button id="reload">换弹</button><button id="fire">射击</button></div>
+<div id="overlay"><div class="panel"><h1>LEON 3D：尸潮突围</h1><p>第三人称 3D 生存射击。操控 Leon 在废弃街区抵挡丧尸。移动、转向、瞄准并管理弹药，尽可能坚持更久。</p><p>电脑：WASD + 鼠标，左键射击，R 换弹。<br>手机：左侧摇杆移动，拖动屏幕转向，右侧射击。</p><button id="start">进入战场</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const root=document.querySelector('#game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x879397);scene.fog=new THREE.Fog(0x879397,24,85);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,120);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xcbd9df,0x28302a,2));
+const sun=new THREE.DirectionalLight(0xffe0b2,2.2);sun.position.set(-12,25,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(color,roughness=.9)=>new THREE.MeshStandardMaterial({color,roughness});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(130,130),mat(0x343b39));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const grid=new THREE.GridHelper(130,65,0x4c5752,0x414a46);grid.position.y=.015;scene.add(grid);
+// Street props
+function box(x,y,z,sx,sy,sz,color){let m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
+for(let i=0;i<18;i++){let side=i%2?1:-1,z=-35+i*4.2;box(side*13,2.3,z,5,4.6,4, i%3?0x41494a:0x55514a);box(side*13,4.8,z,5.1,.18,4.1,0x242d30);for(let j=0;j<3;j++)box(side*13+(j-1)*1.3,2.8,z+2.03,.65,.85,.08,0x9a9b83)}
+for(let i=0;i<18;i++){let x=(Math.random()-.5)*22,z=(Math.random()-.5)*70;if(Math.abs(x)>5)box(x,.35,z,.8,.7,.8,0x5b5144)}
+// Player: stylized Leon-like survivor
+const player=new THREE.Group();scene.add(player);
+const jacket=mat(0x52604c),pants=mat(0x252d32),skin=mat(0xc69a79),hair=mat(0x4b382b),black=mat(0x151a1d),gunmat=mat(0x24292c);
+function part(parent,geo,material,x,y,z){let o=new THREE.Mesh(geo,material);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o}
+part(player,new THREE.CapsuleGeometry(.42,.72,4,8),jacket,0,1.35,0);
+part(player,new THREE.SphereGeometry(.29,12,10),skin,0,2.05,0);
+part(player,new THREE.SphereGeometry(.3,12,8),hair,0,2.2,-.04);
+part(player,new THREE.BoxGeometry(.58,.12,.42),hair,0,2.37,-.03);
+part(player,new THREE.CapsuleGeometry(.13,.65,3,6),jacket,-.52,1.4,0);
+part(player,new THREE.CapsuleGeometry(.13,.65,3,6),jacket,.52,1.4,0);
+part(player,new THREE.CapsuleGeometry(.17,.65,3,6),pants,-.22,.48,0);
+part(player,new THREE.CapsuleGeometry(.17,.65,3,6),pants,.22,.48,0);
+const gun=part(player,new THREE.BoxGeometry(.13,.13,.72),gunmat,.38,1.55,-.56);gun.rotation.x=-.05;
+const muzzle=new THREE.Object3D();muzzle.position.set(.38,1.55,-.96);player.add(muzzle);
+player.position.set(0,0,8);
+let yaw=0,pitch=-.08,hp=100,ammo=12,reload=0,score=0,wave=1,spawn=0,fireCooldown=0,alive=false,gameOver=false;
+const zombies=[],shots=[],clock=new THREE.Clock();
+function zombie(){let a=Math.random()*Math.PI*2,r=19+Math.random()*10,x=player.position.x+Math.cos(a)*r,z=player.position.z+Math.sin(a)*r;let g=new THREE.Group();scene.add(g);let green=mat(0x788879),shirt=mat(0x4c514b),dark=mat(0x303632);part(g,new THREE.CapsuleGeometry(.4,.72,4,7),shirt,0,1.25,0);part(g,new THREE.SphereGeometry(.29,10,8),green,0,1.95,0);part(g,new THREE.SphereGeometry(.3,10,8),dark,0,2.12,-.04);part(g,new THREE.CapsuleGeometry(.12,.62,3,6),shirt,-.48,1.3,0);part(g,new THREE.CapsuleGeometry(.12,.62,3,6),shirt,.48,1.3,0);part(g,new THREE.CapsuleGeometry(.15,.62,3,6),dark,-.2,.43,0);part(g,new THREE.CapsuleGeometry(.15,.62,3,6),dark,.2,.43,0);g.position.set(x,0,z);zombies.push({g,hp:3,speed:1.15+Math.random()*.55+wave*.05,attack:0,flash:0})}
+const raycaster=new THREE.Raycaster(),center=new THREE.Vector2(0,0);
+function shoot(){if(!alive||reload>0||fireCooldown>0)return;if(ammo<=0){reloadGun();return}ammo--;fireCooldown=.25;const dir=new THREE.Vector3();camera.getWorldDirection(dir);raycaster.set(camera.position,dir);raycaster.far=55;let targets=[];for(let z of zombies){z.g.traverse(o=>{if(o.isMesh)targets.push(o)})}let hits=raycaster.intersectObjects(targets,false);if(hits.length){let z=zombies.find(z=>{let found=false;z.g.traverse(o=>{if(o===hits[0].object)found=true});return found});if(z){z.hp--;z.flash=.12;if(z.hp<=0){scene.remove(z.g);zombies.splice(zombies.indexOf(z),1);score++;if(score%10===0)wave++}}}updateHud()}
+function reloadGun(){if(ammo<12&&reload<=0)reload=1.15}
+function updateHud(){document.querySelector('#hp').textContent=Math.max(0,Math.ceil(hp));document.querySelector('#ammo').textContent=reload>0?'装填中':ammo+' / 12';document.querySelector('#score').textContent=score;document.querySelector('#wave').textContent=wave}
+function cameraUpdate(){let target=new THREE.Vector3(player.position.x,player.position.y+1.65,player.position.z);let forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));let pos=target.clone().addScaledVector(forward,-5.7);pos.y+=2.25-pitch*2;camera.position.lerp(pos,.22);camera.lookAt(target.clone().addScaledVector(forward,8).add(new THREE.Vector3(0,pitch*5,0)))}
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='r')reloadGun()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let mouseDown=false;renderer.domElement.addEventListener('click',()=>{if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.()});document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0024;pitch=Math.max(-.55,Math.min(.45,pitch-e.movementY*.0018))}});
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){touchLook=true;lastTouchX=e.clientX;lastTouchY=e.clientY}});let touchLook=false,lastTouchX=0,lastTouchY=0;
+renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerType==='touch'&&touchLook&&e.clientX>innerWidth*.35){yaw-=(e.clientX-lastTouchX)*.006;pitch=Math.max(-.5,Math.min(.4,pitch+(e.clientY-lastTouchY)*.003));lastTouchX=e.clientX;lastTouchY=e.clientY}});
+renderer.domElement.addEventListener('pointerup',()=>touchLook=false);
+addEventListener('mousedown',e=>{if(e.button===0)mouseDown=true});addEventListener('mouseup',()=>mouseDown=false);
+document.querySelector('#fire').addEventListener('pointerdown',e=>{e.preventDefault();mobileFire=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>document.querySelector('#fire').addEventListener(ev,()=>mobileFire=false));let mobileFire=false;
+document.querySelector('#reload').onclick=reloadGun;
+let stick={x:0,y:0},stickEl=document.querySelector('#stick'),knob=document.querySelector('#knob'),stickId=null;
+stickEl.addEventListener('pointerdown',e=>{stickId=e.pointerId;stickEl.setPointerCapture(stickId);moveStick(e)});stickEl.addEventListener('pointermove',e=>{if(e.pointerId===stickId)moveStick(e)});function moveStick(e){let r=stickEl.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),m=Math.min(1,len/43);stick.x=len?dx/len*m:0;stick.y=len?dy/len*m:0;knob.style.transform=`translate(${stick.x*34}px,${stick.y*34}px)`}function endStick(){stick.x=stick.y=0;stickId=null;knob.style.transform=''}['pointerup','pointercancel'].forEach(ev=>stickEl.addEventListener(ev,endStick));
+function endGame(){alive=false;gameOver=true;document.exitPointerLock?.();document.querySelector('#overlay').style.display='flex';document.querySelector('.panel').innerHTML=`<h1>本轮结束</h1><p>Leon 击退 <b>${score}</b> 只丧尸，抵挡到第 <b>${wave}</b> 波。</p><button id="again">再战一次</button>`;document.querySelector('#again').onclick=startGame}
+function startGame(){for(let z of zombies)scene.remove(z.g);zombies.length=0;hp=100;ammo=12;reload=0;score=0;wave=1;spawn=0;yaw=0;pitch=-.08;player.position.set(0,0,8);alive=true;gameOver=false;document.querySelector('#overlay').style.display='none';updateHud();clock.start()}
+document.querySelector('#start').onclick=startGame;
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);if(alive){let f=(keys.w||keys.arrowup?-1:0)+(keys.s||keys.arrowdown?1:0)-stick.y;let s=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+stick.x;let len=Math.hypot(f,s);if(len){f/=len;s/=len;let forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,Math.sin(yaw));player.position.addScaledVector(forward,f*5.2*dt);player.position.addScaledVector(right,s*5.2*dt)}player.position.x=THREE.MathUtils.clamp(player.position.x,-10,10);player.position.z=THREE.MathUtils.clamp(player.position.z,-45,45);player.rotation.y=yaw;
+if(reload>0){reload-=dt;if(reload<=0)ammo=12}fireCooldown=Math.max(0,fireCooldown-dt);if(mouseDown||mobileFire)shoot();spawn-=dt;if(spawn<=0&&zombies.length<Math.min(5+wave,16)){zombie();spawn=Math.max(.55,2-wave*.08)}
+for(let z of [...zombies]){let dx=player.position.x-z.g.position.x,dz=player.position.z-z.g.position.z,d=Math.hypot(dx,dz);if(d>1.5){z.g.position.x+=dx/d*z.speed*dt;z.g.position.z+=dz/d*z.speed*dt;z.g.rotation.y=Math.atan2(-dx,-dz)}else{z.attack-=dt;if(z.attack<=0){hp-=8;z.attack=.85;updateHud()}}}
+if(hp<=0)endGame();cameraUpdate();updateHud()}
+renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body></html>
