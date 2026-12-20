@@ -28,6 +28,13 @@
 @media(orientation:portrait){#rotateTip{display:flex}#message{top:17%}}
 @media(orientation:landscape){#rotateTip{display:none}}
 
+
+#settingsBtn{position:fixed;right:50%;bottom:14px;transform:translateX(50%);z-index:7;width:56px;height:42px;border-radius:12px;pointer-events:auto}
+#settingsPanel{display:none;position:fixed;z-index:15;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,420px);max-height:85vh;overflow:auto;background:#0b171fee;border:1px solid #ffffff44;border-radius:18px;padding:20px;box-shadow:0 15px 60px #000b}
+#settingsPanel h3{margin:0 0 8px}#settingsPanel p,#settingsPanel small{color:#b7c5ca;font-size:12px}
+#settingsPanel label{display:block;margin:14px 0;font-size:13px}#settingsPanel input{width:100%}
+#settingsPanel .startbtn{margin:5px;padding:10px 12px;font-size:12px}
+.layout-editing .act,.layout-editing #stick{outline:2px dashed #ffc66d;touch-action:none}
 </style>
 </head>
 <body><div id="game"></div>
@@ -39,6 +46,14 @@
 </div>
 <button class="act primary corner fire-key" id="fire">开火</button>
 <div class="top-right"><button class="act corner" id="aim">开镜</button><button class="act corner" id="view">第三人称</button></div>
+
+<button id="settingsBtn" class="act">设置</button>
+<div id="settingsPanel"><h3>操作设置</h3><p>开启布局编辑后，拖动屏幕上的按钮即可调整位置。</p>
+<label>按钮大小 <input id="sizeRange" type="range" min="48" max="94" value="66"></label>
+<label>陀螺仪灵敏度 <input id="gyroRange" type="range" min="2" max="20" value="8"></label>
+<button id="gyroBtn" class="startbtn">开启陀螺仪</button><button id="editLayout" class="startbtn">编辑操作布局</button>
+<button id="saveLayout" class="startbtn">保存布局</button><button id="resetLayout" class="startbtn">恢复默认</button>
+<button id="closeSettings" class="startbtn">关闭</button><small id="gyroStatus">陀螺仪默认关闭；iPhone 需点击按钮授权。</small></div>
 <div id="rotateTip">请将手机旋转至横屏体验</div>
 <div id="start"><div class="card"><div class="eyebrow">SURVIVAL HORROR · MOBILE</div><h1>LEON<br>DEAD ISLAND</h1><p>城市已失守。沿街道前进，避开感染者，抵达撤离区域。<br>横屏体验更佳 · 左侧移动 · 右侧拖动视角 · 按钮射击</p><button class="startbtn" id="begin">进入任务</button><p style="font-size:11px">原创程序化场景 · 手机浏览器体验版</p></div></div>
 <div id="end"><div class="endcard"><div class="eyebrow">MISSION REPORT</div><h1 id="endtitle">任务完成</h1><p id="endtext"></p><button class="startbtn" onclick="location.reload()">重新开始</button></div></div>
@@ -122,9 +137,20 @@ const zombies=[];const zMat=mat(0x69796b),zDark=mat(0x343b36),zSkin=mat(0x84907d
 function zombie(x,z){let g=new THREE.Group();scene.add(g);let body=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.72,3,7),zMat);body.position.y=1.1;g.add(body);let h=new THREE.Mesh(new THREE.SphereGeometry(.25,9,8),zSkin);h.position.y=1.83;g.add(h);for(let s of [-1,1]){let l=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.58,3,5),zDark);l.position.set(s*.18,.38,0);g.add(l);let a=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.48,3,5),zMat);a.position.set(s*.4,1.25,-.05);a.rotation.z=s*.65;g.add(a)}g.position.set(x,0,z);scene.add(g);zombies.push({g,hp:2,speed:1.0+Math.random()*.35,alive:true,phase:Math.random()*5})}
 for(let i=0;i<13;i++)zombie((Math.random()-.5)*13,-12-i*5);
 let hp=100,ammo=12,kills=0,aiming=false,sprinting=false,started=false,gameover=false,reloading=false,move={x:0,y:0},yaw=0,cameraPitch=0,fireCD=0,viewMode="third",crouching=false;
+let gyroEnabled=false,gyroBase=null,gyroLast=0,gyroSensitivity=8,layoutEditing=false,level=1;
+const levelNames=["废弃商业街","地下停车场","海滨撤离区"];
+const controlEls=["stick","fire","aim","view","reload","sprint","crouch"];
+function applyLayout(){try{const saved=JSON.parse(localStorage.getItem("leon-control-layout")||"{}");for(const id of controlEls){const el=$(id),p=saved[id];if(p){el.style.left=p.left;el.style.top=p.top;el.style.right="auto";el.style.bottom="auto";}}const size=localStorage.getItem("leon-control-size");if(size){for(const id of ["fire","aim","view","reload","sprint","crouch"]){$(id).style.width=size+"px";$(id).style.height=size+"px";}$("sizeRange").value=size;}}catch(e){}}
+function saveLayout(){const data={};for(const id of controlEls){const el=$(id);if(el.style.left||el.style.top)data[id]={left:el.style.left,top:el.style.top};}localStorage.setItem("leon-control-layout",JSON.stringify(data));localStorage.setItem("leon-control-size",String($("sizeRange").value));}
+function installDraggable(){for(const id of controlEls){const el=$(id);let pid=null,sx=0,sy=0;el.addEventListener("pointerdown",e=>{if(!layoutEditing)return;pid=e.pointerId;const r=el.getBoundingClientRect();sx=e.clientX-r.left;sy=e.clientY-r.top;el.setPointerCapture(pid);e.preventDefault();});el.addEventListener("pointermove",e=>{if(pid!==e.pointerId||!layoutEditing)return;el.style.left=Math.max(0,Math.min(innerWidth-el.offsetWidth,e.clientX-sx))+"px";el.style.top=Math.max(0,Math.min(innerHeight-el.offsetHeight,e.clientY-sy))+"px";el.style.right="auto";el.style.bottom="auto";});const end=e=>{if(pid===e.pointerId)pid=null;};el.addEventListener("pointerup",end);el.addEventListener("pointercancel",end);}}
+async function toggleGyro(){if(gyroEnabled){gyroEnabled=false;gyroBase=null;window.removeEventListener("deviceorientation",onDeviceOrientation,true);$("gyroBtn").textContent="开启陀螺仪";$("gyroStatus").textContent="陀螺仪已关闭";return;}try{if(typeof DeviceOrientationEvent==="undefined")throw Error("设备不支持方向传感器");if(typeof DeviceOrientationEvent.requestPermission==="function"){const p=await DeviceOrientationEvent.requestPermission();if(p!=="granted")throw Error("未获得传感器授权");}window.addEventListener("deviceorientation",onDeviceOrientation,true);gyroEnabled=true;$("gyroBtn").textContent="关闭陀螺仪";$("gyroStatus").textContent="已开启：转动手机调整视角";}catch(e){$("gyroStatus").textContent=e.message||"陀螺仪启动失败";}}
+function onDeviceOrientation(e){if(!gyroEnabled||e.gamma==null||e.beta==null)return;const now=performance.now();if(!gyroBase){gyroBase={gamma:e.gamma,beta:e.beta};gyroLast=now;return;}gyroLast=now;const f=gyroSensitivity*.0009;yaw-=(e.gamma-gyroBase.gamma)*f;cameraPitch=THREE.MathUtils.clamp(cameraPitch+(e.beta-gyroBase.beta)*f*.55,-.35,.38);}
+function spawnWave(z,count){for(let i=0;i<count;i++)zombie((Math.random()-.5)*13,z-i*3.2);}
+function advanceLevel(n){level=n;const colors=[0x89979a,0x555e65,0x667d83];scene.background=new THREE.Color(colors[n-1]);scene.fog.color.setHex(colors[n-1]);$("message").textContent="第"+n+"关："+levelNames[n-1]+" · 清除感染者并继续前进";if(n===2)spawnWave(-34,6);if(n===3)spawnWave(-53,8);}
+
 const $=id=>document.getElementById(id);function hud(){$('health').textContent='生命 '+hp;$('ammo').textContent=ammo+' / 12';$('kills').textContent='已击退 '+kills}
 function finish(win){gameover=true;$('end').style.display='flex';$('endtitle').textContent=win?'撤离成功':'任务失败';$('endtext').textContent='击退感染者：'+kills+' 名。'+(win?'你成功抵达撤离区域。':'生命值耗尽，任务结束。')}
-function shoot(){if(!started||gameover||fireCD>0||reloading)return;if(ammo<=0){$('message').textContent='弹药耗尽，点击换弹';return}ammo--;fireCD=.32;hud();let best=null,bd=18;for(let z of zombies){if(!z.alive)continue;let p=z.g.position.clone().sub(player.position);let d=p.length();let forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));let dot=forward.dot(p.normalize());if(d<bd&&dot>(aiming?.78:.91)){bd=d;best=z}}if(best){best.hp--;best.g.rotation.x=.12;if(best.hp<=0){best.alive=false;scene.remove(best.g);kills++;hud();$('message').textContent='目标已清除，继续前进'}}}
+function shoot(){if(!started||gameover||layoutEditing||fireCD>0||reloading)return;if(ammo<=0){$('message').textContent='弹药耗尽，点击换弹';return}ammo--;fireCD=.32;hud();let best=null,bd=18;for(let z of zombies){if(!z.alive)continue;let p=z.g.position.clone().sub(player.position);let d=p.length();let forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));let dot=forward.dot(p.normalize());if(d<bd&&dot>(aiming?.78:.91)){bd=d;best=z}}if(best){best.hp--;best.g.rotation.x=.12;if(best.hp<=0){best.alive=false;scene.remove(best.g);kills++;hud();$('message').textContent='目标已清除，继续前进'}}}
 $('fire').addEventListener('pointerdown',e=>{e.preventDefault();shoot()});
 $('aim').addEventListener('pointerdown',()=>{aiming=true;$('cross').style.fontSize='18px'});
 $('aim').addEventListener('pointerup',()=>{aiming=false;$('cross').style.fontSize='23px'});
@@ -151,7 +177,7 @@ const stick=$('stick'),knob=$('knob');let stickId=null;function stickMove(e){let
  function endLook(e){if(e.pointerId===lookId)lookId=null}
  renderer.domElement.addEventListener('pointerup',endLook);
  renderer.domElement.addEventListener('pointercancel',endLook);
-let last=0;function loop(t){requestAnimationFrame(loop);let dt=Math.min((t-last)/1000,.04);last=t;if(!started){renderer.render(scene,camera);return}if(!gameover){fireCD=Math.max(0,fireCD-dt);let speed=crouching?1.7:(sprinting?6.2:3.5);let f=-move.y*speed*dt,s=move.x*speed*dt;player.position.x+=Math.cos(yaw)*s+Math.sin(yaw)*f;player.position.z+=Math.sin(yaw)*s-Math.cos(yaw)*f;player.position.x=THREE.MathUtils.clamp(player.position.x,-8.5,8.5);player.position.z=THREE.MathUtils.clamp(player.position.z,-65,58);if(Math.abs(move.x)+Math.abs(move.y)>.1)player.rotation.y=yaw;
+let last=0;function loop(t){requestAnimationFrame(loop);let dt=Math.min((t-last)/1000,.04);last=t;if(!started){renderer.render(scene,camera);return}if(!gameover){fireCD=Math.max(0,fireCD-dt);let speed=crouching?1.7:(sprinting?6.2:3.5);let f=-move.y*speed*dt,s=move.x*speed*dt;player.position.x+=Math.cos(yaw)*s+Math.sin(yaw)*f;player.position.z+=Math.sin(yaw)*s-Math.cos(yaw)*f;player.position.x=THREE.MathUtils.clamp(player.position.x,-8.5,8.5);player.position.z=THREE.MathUtils.clamp(player.position.z,-78,58);if(Math.abs(move.x)+Math.abs(move.y)>.1)player.rotation.y=yaw;
 for(let z of zombies){if(!z.alive)continue;let d=z.g.position.distanceTo(player.position);if(d>1.45){let dir=player.position.clone().sub(z.g.position);dir.y=0;dir.normalize();z.g.position.addScaledVector(dir,z.speed*dt);z.g.lookAt(player.position.x,0,player.position.z)}else{z.phase+=dt;if(z.phase>1.1){hp=Math.max(0,hp-7);hud();z.phase=0;if(hp<=0)finish(false)}}}
 if(viewMode==='first'){
  const eye=new THREE.Vector3(player.position.x+Math.sin(yaw)*.12,player.position.y+(crouching?1.72:2.05),player.position.z-Math.cos(yaw)*.12);
@@ -163,10 +189,21 @@ if(viewMode==='first'){
  camera.position.lerp(target,.16);
  camera.lookAt(player.position.x+Math.sin(yaw)*3,1.4-cameraPitch*2-(crouching?.25:0),player.position.z-Math.cos(yaw)*3);
 }
-if(player.position.z<-60)finish(true)}
+if(player.position.z<-19&&level===1)advanceLevel(2);
+if(player.position.z<-42&&level===2)advanceLevel(3);
+if(player.position.z<-72&&level===3)finish(true)}
 renderer.render(scene,camera)}
 requestAnimationFrame(loop);
 $('begin').onclick=()=>{$('start').style.display='none';started=true;try{screen.orientation?.lock?.('landscape').catch(()=>{})}catch(e){}$('message').textContent='左下移动 · 左上开火 · 右上开镜/切换视角 · 右下动作'};
+$("settingsBtn").onclick=()=>{$("settingsPanel").style.display="block";};
+$("closeSettings").onclick=()=>{$("settingsPanel").style.display="none";layoutEditing=false;document.body.classList.remove("layout-editing");};
+$("editLayout").onclick=()=>{layoutEditing=!layoutEditing;document.body.classList.toggle("layout-editing",layoutEditing);$("editLayout").textContent=layoutEditing?"完成布局编辑":"编辑操作布局";$("gyroStatus").textContent=layoutEditing?"拖动摇杆和按钮调整位置":"布局编辑已关闭";};
+$("saveLayout").onclick=()=>{saveLayout();$("gyroStatus").textContent="布局已保存在本机";};
+$("resetLayout").onclick=()=>{localStorage.removeItem("leon-control-layout");localStorage.removeItem("leon-control-size");location.reload();};
+$("gyroBtn").onclick=toggleGyro;$("gyroRange").oninput=e=>{gyroSensitivity=Number(e.target.value);};
+$("sizeRange").oninput=e=>{const v=e.target.value;for(const id of ["fire","aim","view","reload","sprint","crouch"]){$(id).style.width=v+"px";$(id).style.height=v+"px";}};
+applyLayout();installDraggable();
+
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 addEventListener('keydown',e=>{if(e.key==='w')move.y=-1;if(e.key==='s')move.y=1;if(e.key==='a')move.x=-1;if(e.key==='d')move.x=1;if(e.key===' ')shoot()});addEventListener('keyup',e=>{if(['w','s'].includes(e.key))move.y=0;if(['a','d'].includes(e.key))move.x=0});
 </script></body></html>
