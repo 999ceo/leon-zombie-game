@@ -1,6 +1,6 @@
 {
-  "name": "LEON 3D：尸潮突围",
-  "short_name": "LEON 3D",
+  "name": "LEON: DEAD ISLAND",
+  "short_name": "LEON",
   "description": "第三人称 3D 生存射击小游戏",
   "start_url": "./index.html",
   "scope": "./",
