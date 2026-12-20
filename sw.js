@@ -1,4 +1,4 @@
-const CACHE = "leon-dead-island-v4";
+const CACHE = "leon-dead-island-v5";
 const APP = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
 self.addEventListener("install", event => {
   event.waitUntil(
