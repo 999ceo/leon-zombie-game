@@ -1,5 +1,5 @@
-const CACHE = "leon-dead-island-v6";
-const APP = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
+const CACHE = "leon-dead-island-v7";
+const APP = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE)
